@@ -29,11 +29,11 @@ A single test an Item either passes or fails. An Item is in the Result only if i
 _Avoid_: spec, specification, predicate, filterFn, condition
 
 **Operator**:
-A short name (`=`, `<>`, `<`, `<=`, `>`, `>=`, `like`, `ilike`, `~`) that names a kind of Filter, used together with a Key and a value.
+A short name (`=`, `<>`, `in`, `not in`, `<`, `<=`, `>`, `>=`, `like`, `ilike`, `~`) that names a kind of Filter, used together with a Key and a value.
 _Avoid_: comparator, op
 
 **Equality Filter**:
-A Filter that passes when a Key's value is exactly (`=`) or is not (`<>`) the given value. Dates are equal when they denote the same instant, and Nullish Values can match.
+A Filter that passes when a Key's value is exactly (`=`), is not (`<>`), is one of (`in`) or is none of (`not in`) the given value(s). The `in` / `not in` list must not be empty. Dates are equal when they denote the same instant, and Nullish Values can match.
 _Avoid_: match, equals check
 
 **Range Filter**:

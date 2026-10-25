@@ -27,7 +27,7 @@ const result = Query.selectFrom(products)
 - **Type-safe** — keys are checked against your item type, and values are checked against the key's type.
 - **Any iterable source** — arrays, `Set`s, `Map.values()`, generators or bare iterators.
 - **Non-mutating** — the source is never modified.
-- **SQL-like comparisons** — `=`, `<>`, `<`, `<=`, `>`, `>=`.
+- **SQL-like comparisons** — `=`, `<>`, `in`, `not in`, `<`, `<=`, `>`, `>=`.
 - **Text search** — `like` / `ilike` for a literal substring match (no `%` needed), or `~` with any `RegExp`.
 - **Expression builder** — combine filters with `and`, `or` and `not`, and plug in custom predicates.
 - **Multi-key sorting** — with sensible handling of strings, numbers, booleans, dates and `null`/`undefined`.
@@ -72,10 +72,22 @@ Query.selectFrom(products)
 | Operator          | Meaning                                                          |
 | ----------------- | ---------------------------------------------------------------- |
 | `=` / `<>`        | Strict equality / inequality. `Date`s are compared by timestamp. |
+| `in` / `not in`   | Equal (as with `=`) to one / none of the listed values.          |
 | `<` `<=` `>` `>=` | Range comparison. `null`/`undefined` never match.                |
 | `like`            | Text contains the value, case-sensitive.                         |
 | `ilike`           | Text contains the value, ignoring case.                          |
 | `~`               | Text matches the `RegExp` value.                                 |
+
+#### Lists
+
+`in` takes an array and keeps Items whose key equals one of its values, with the same rules as `=`. `not in` keeps the rest, exactly like `<>` negates `=`: `null`/`undefined` pass unless listed (unlike SQL, where `NULL NOT IN (...)` is never true). As in SQL, the list must not be empty: an empty list throws a `RangeError`, so skip the filter when there is nothing to match.
+
+```ts
+Query.selectFrom(products).where("name", "in", ["Apple", "Cherry"]).execute();
+Query.selectFrom(products)
+  .where("name", "not in", ["Apple", "Cherry"])
+  .execute();
+```
 
 #### Text search
 

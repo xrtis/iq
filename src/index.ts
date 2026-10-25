@@ -25,7 +25,16 @@ export type RegexOperator = "~";
 /** Operators that compare a Key's value with a value of the same type. */
 export type ComparisonOperator = "=" | "<>" | "<" | "<=" | ">" | ">=";
 
-export type Operator = TextOperator | RegexOperator | ComparisonOperator;
+/**
+ * List operators: `in` passes when the Key's value is one of the listed values, compared like `=`
+ * (Dates by instant, Nullish Values only when listed). `not in` is its exact negation, like `<>`
+ * is of `=`: a Nullish Value passes unless listed (unlike SQL, where `NULL NOT IN (...)` is never true).
+ * As in SQL, the list must not be empty: an empty list throws a RangeError.
+ */
+export type ListOperator = "in" | "not in";
+
+export type Operator =
+  TextOperator | RegexOperator | ComparisonOperator | ListOperator;
 
 /**
  * Builds Filters inside `where(eb => ...)`.
@@ -58,6 +67,12 @@ export interface ExpressionBuilder<T> {
     key: K,
     op: RegexOperator,
     regex: RegExp,
+  ): Filter<T>;
+  /** A Filter passing when the Key's value is (`in`) or is not (`not in`) one of the list. See {@link ListOperator}. */
+  <K extends keyof T & string>(
+    key: K,
+    op: ListOperator,
+    values: readonly T[K][],
   ): Filter<T>;
   /** Passes when every Filter passes. An empty list always passes. */
   and(filters: readonly Filter<T>[]): Filter<T>;
@@ -154,6 +169,24 @@ const regexFilter = (key: PropertyKey, regex: unknown): Predicate<Row> => {
   };
 };
 
+/**
+ * Membership: passes when the Key's value equals one of the list, exactly like `=`.
+ * Lists are usually short, so a linear scan of Equality Filters beats building a Set.
+ * The Filters are built up front, so later changes to the list don't leak in.
+ */
+const listFilter = (key: PropertyKey, values: unknown): Predicate<Row> => {
+  if (!Array.isArray(values)) {
+    throw new TypeError(
+      `Operator requires an array value, got ${values === null ? "null" : typeof values}`,
+    );
+  }
+  // Like SQL, where `IN ()` is a syntax error: an empty list is almost always a missing guard.
+  if (values.length === 0) {
+    throw new RangeError("Operator requires a non-empty array value");
+  }
+  return or(values.map((value) => equalityFilter(key, value)));
+};
+
 /** Built-in Filters read Items as Rows; this is the one place an Item is treated as one. */
 const createFilter = (
   key: PropertyKey,
@@ -198,6 +231,10 @@ const createRowFilter = (
       return textFilter(key, op, value);
     case "~":
       return regexFilter(key, value);
+    case "in":
+      return listFilter(key, value);
+    case "not in":
+      return not(listFilter(key, value));
     default:
       throw new TypeError(`Unsupported operator: ${String(op)}`);
   }
@@ -407,6 +444,21 @@ export class Query<T> {
     key: K,
     op: RegexOperator,
     regex: RegExp,
+  ): Query<T>;
+  /**
+   * Adds a Filter passing when the Key's value is (`in`) or is not (`not in`) one of the list.
+   * See {@link ListOperator}.
+   *
+   * @example
+   * ```typescript
+   * Query.selectFrom(items).where("status", "in", ["fresh", "ripe"]).execute();
+   * Query.selectFrom(items).where("status", "not in", ["rotten"]).execute();
+   * ```
+   */
+  where<K extends keyof T & string>(
+    key: K,
+    op: ListOperator,
+    values: readonly T[K][],
   ): Query<T>;
   /**
    * Adds a Filter built with the {@link ExpressionBuilder}, for and / or / not and custom predicates.
